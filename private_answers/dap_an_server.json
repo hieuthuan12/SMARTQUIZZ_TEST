@@ -1,0 +1,80 @@
+[
+  {
+    "id": "KTTX_Chương_5__Dữ_liệu_và_biểu_đồ__q1",
+    "type": "mcq",
+    "correctAnswer": "C",
+    "explanation": "Đáp án đúng là: C\nTa xét từng dữ liệu đã cho:\n• Dữ liệu về tên các vận động viên Việt Nam tham dự SEA Games 31 không là dữ liệu số.\n• Dữ liệu về kết quả đánh giá hiệu quả của chương trình dạy học trên tuyền hình không là dữ liệu số.\n• Dữ liệu về cân nặng của 200 con cá chép sau 6 tháng nuôi là số liệu liên tục.\n• Dữ liệu về số người bị mắc Covid-19 trong gia đình của các bạn trong lớp là số liệu rời rạc."
+  },
+  {
+    "id": "KTTX_Chương_5__Dữ_liệu_và_biểu_đồ__q2",
+    "type": "mcq",
+    "correctAnswer": "B",
+    "explanation": "Đáp án đúng là: B\nAn đứng từ xa và ghi lại xem bạn nào đi sang đường sử dụng cầu vượt khi tan trường.\nTrong trường hợp này, An quan sát các bạn đi sang đường sử dụng cầu vượt khi tan trường rồi ghi lại kết quả.\nDo đó, phương pháp An thu thập dữ liệu là quan sát."
+  },
+  {
+    "id": "KTTX_Chương_5__Dữ_liệu_và_biểu_đồ__q3",
+    "type": "mcq",
+    "correctAnswer": "D",
+    "explanation": "Đáp án đúng là: D\nTrong biểu đồ cột với gốc trục đứng không bắt đầu từ $0$ thì tỉ lệ chiều cao của hai cột không bằng tỉ lệ hai số liệu được biểu diễn."
+  },
+  {
+    "id": "KTTX_Chương_5__Dữ_liệu_và_biểu_đồ__q4",
+    "type": "mcq",
+    "correctAnswer": "D",
+    "explanation": "Đáp án đúng là: D\nĐể biểu diễn tỉ lệ của các phần trong tổng thể ta dùng biểu đồ hình quạt tròn."
+  },
+  {
+    "id": "KTTX_Chương_5__Dữ_liệu_và_biểu_đồ__q5",
+    "type": "mcq",
+    "correctAnswer": "C",
+    "explanation": "Đáp án đúng là: C\nĐể biểu diễn sự thay đổi của một đại lượng theo thời gian ta dùng biểu đồ đoạn thẳng."
+  },
+  {
+    "id": "KTTX_Chương_5__Dữ_liệu_và_biểu_đồ__q6",
+    "type": "tf",
+    "correctAnswer": null,
+    "explanation": "• a) Đúng: Để thu thập ý kiến dự đoán của con người, phương pháp trực tiếp phù hợp nhất là phỏng vấn hoặc lập bảng hỏi (phiếu khảo sát).\n• b) Sai: Câu trả lời của các bạn là tên các lớp (A, B, C, D, E), không phải là các con số biểu thị lượng, nên đây là dữ liệu không là số (dữ liệu định tính).\n• c) Đúng: Tên các lớp tham gia giải đấu không mang ý nghĩa lớn hơn hay nhỏ hơn về mặt toán học, do đó không thể sắp xếp theo thứ tự hơn kém.\n• d) Sai: Học sinh lớp A thường có tâm lý thiên vị và dự đoán đội lớp mình vô địch. Do đó, mẫu khảo sát chỉ gồm học sinh lớp A sẽ không đảm bảo tính đại diện cho toàn khối 8.",
+    "statements": [
+      {
+        "id": "a",
+        "correct": true
+      },
+      {
+        "id": "b",
+        "correct": false
+      },
+      {
+        "id": "c",
+        "correct": true
+      },
+      {
+        "id": "d",
+        "correct": false
+      }
+    ]
+  },
+  {
+    "id": "KTTX_Chương_5__Dữ_liệu_và_biểu_đồ__q7",
+    "type": "short",
+    "correctAnswer": "12",
+    "explanation": "Quan sát trực tiếp bảng thống kê tại cột lớp 8B, dòng CLB Thể thao: 12 học sinh."
+  },
+  {
+    "id": "KTTX_Chương_5__Dữ_liệu_và_biểu_đồ__q8",
+    "type": "short",
+    "correctAnswer": "8B",
+    "explanation": "Số học sinh tham gia CLB Nghệ thuật các lớp 8A, 8B, 8C, 8D lần lượt là 16; 4; 8; 8. Ít nhất là lớp 8B (4 em)."
+  },
+  {
+    "id": "KTTX_Chương_5__Dữ_liệu_và_biểu_đồ__q9",
+    "type": "short",
+    "correctAnswer": "11",
+    "explanation": "Tổng số HS lớp 8A tham gia 2 CLB: $8 + 16 = 24$ (em).\nTổng số HS lớp 8D tham gia 2 CLB: $5 + 8 = 13$ (em).\nChênh lệch: $24 - 13 = 11$ (em)."
+  },
+  {
+    "id": "KTTX_Chương_5__Dữ_liệu_và_biểu_đồ__q10",
+    "type": "short",
+    "correctAnswer": "22,5",
+    "explanation": "Tổng số HS lớp 8B tham gia 2 CLB: $12 + 4 = 16$ (em).\nTỉ lệ phần trăm: $(16 / 71) \\times 100\\% \\approx 22,535\\% \\approx 22,5\\%$."
+  }
+]
