@@ -60,17 +60,57 @@ export async function callGas(payload, grade) {
   }
 }
 
+const ANSWER_KEYS = new Set([
+  'correctAnswer',
+  'correct_answer',
+  'correct',
+  'isCorrect',
+  'is_correct',
+  'answer',
+  'answers',
+  'ans',
+  'explanation',
+  'explain',
+  'solution',
+  'hint',
+  'key',
+  'answerKey',
+  'answer_key'
+]);
+
+function stripAnswerValue(value) {
+  if (Array.isArray(value)) {
+    return value.map(stripAnswerValue);
+  }
+  if (value && typeof value === 'object') {
+    const cleaned = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (ANSWER_KEYS.has(k)) continue;
+      cleaned[k] = stripAnswerValue(v);
+    }
+    return cleaned;
+  }
+  return value;
+}
+
 export function stripExamAnswersForClient(data) {
-  if (!data || !data.ok) return data;
-  const mode = data?.exam?.mode;
+  if (!data || typeof data !== 'object' || !data.ok) return data;
+  const mode = String(data?.exam?.mode || data?.mode || '').trim().toLowerCase();
   if (mode === 'practice') return data;
 
-  const safeQuestions = Array.isArray(data.questions)
-    ? data.questions.map(q => {
-        const { correctAnswer, answer, explanation, solution, ...rest } = q || {};
-        return rest;
-      })
-    : [];
+  const next = { ...data };
 
-  return { ...data, questions: safeQuestions };
+  if (Array.isArray(data.questions)) {
+    next.questions = data.questions.map(stripAnswerValue);
+  }
+
+  if (data.exam && typeof data.exam === 'object') {
+    const nextExam = { ...data.exam };
+    if (Array.isArray(data.exam.questions)) {
+      nextExam.questions = data.exam.questions.map(stripAnswerValue);
+    }
+    next.exam = nextExam;
+  }
+
+  return next;
 }
