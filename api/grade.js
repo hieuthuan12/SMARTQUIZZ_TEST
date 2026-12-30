@@ -79,12 +79,25 @@ function gradeWithLocalKey(answers = {}) {
 
 async function syncLocalResultToSheet(body, localResult) {
   const studentName = String(body.studentName || '').trim();
-  const grade = String(body.grade || '').trim();
-  if (!studentName && !grade) return { ok: false, skipped: true };
+  const grade = String(body.grade || '8').trim();
+  if (!studentName && !grade) {
+    return { ok: false, skipped: true, error: 'Thiếu studentName và grade' };
+  }
 
   const wrongLabels = (localResult.wrongQuestions || []).map((q) =>
     String(q).startsWith('Câu') ? String(q) : `Câu ${q}`
   );
+
+  const topicTitle = String(
+    body.topicTitle ||
+      body.topicName ||
+      body.sheetName ||
+      body.testTitle ||
+      'test-de kttx toán 8'
+  ).trim() || 'test-de kttx toán 8';
+
+  const totalQ = Number(localResult.totalQuestions || body.totalQuestions || body.totalQ || 10);
+  const scoreFormatted = `${String(localResult.score ?? '').replace('.', ',')}/10`;
 
   try {
     const gasRes = await callGas(
@@ -94,22 +107,26 @@ async function syncLocalResultToSheet(body, localResult) {
         grade,
         studentClass: String(body.studentClass || '').trim(),
         studentName,
-        topicTitle:
-          body.topicTitle ||
-          body.topicName ||
-          body.sheetName ||
-          body.testTitle ||
-          'Bai_kiem_tra_local',
-        score: localResult.score,
-        totalQuestions: localResult.totalQuestions,
+        topicTitle,
+        score: scoreFormatted,
+        totalQuestions: totalQ,
         durationSec: Number(body.durationSec ?? body.duration ?? body.timeSpent ?? 0),
         wrongQuestions: wrongLabels
       },
       grade
     );
-    return { ok: Boolean(gasRes?.body?.ok), sheet: gasRes?.body?.sheet || null };
-  } catch (_) {
-    return { ok: false };
+    return {
+      ok: Boolean(gasRes?.body?.ok),
+      sheet: gasRes?.body?.sheet || topicTitle,
+      error: gasRes?.body?.error || null,
+      status: gasRes?.status || null
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      sheet: topicTitle,
+      error: err && err.message ? err.message : String(err)
+    };
   }
 }
 
@@ -121,15 +138,28 @@ export default async function handler(req, res) {
   }
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const attemptId = String(body.attemptId || body.attemptToken || '').trim();
+  const normalizedBody = {
+    ...body,
+    grade: String(body.grade || '8').trim(),
+    topicTitle:
+      String(
+        body.topicTitle ||
+          body.topicName ||
+          body.sheetName ||
+          body.testTitle ||
+          'test-de kttx toán 8'
+      ).trim() || 'test-de kttx toán 8'
+  };
+
+  const attemptId = String(normalizedBody.attemptId || normalizedBody.attemptToken || '').trim();
   const isSecureAttempt = Boolean(attemptId);
 
   // Chấm trực tiếp từ private_answers/dap_an_server.json nếu yêu cầu source: 'local'
-  if (isSecureAttempt && body.source === 'local') {
+  if (isSecureAttempt && normalizedBody.source === 'local') {
     try {
-      const localResult = gradeWithLocalKey(body.answers || {});
+      const localResult = gradeWithLocalKey(normalizedBody.answers || {});
       if (localResult) {
-        const sheetSync = await syncLocalResultToSheet(body, localResult);
+        const sheetSync = await syncLocalResultToSheet(normalizedBody, localResult);
         return res.status(200).json({ ...localResult, sheetSync });
       }
       return res.status(404).json({ ok: false, error: 'Không tìm thấy private_answers/dap_an_server.json' });
@@ -142,37 +172,37 @@ export default async function handler(req, res) {
     ? {
         action: 'submit_attempt',
         attemptId,
-        answers: body.answers && typeof body.answers === 'object' ? body.answers : {},
-        durationSec: Number(body.durationSec || 0),
-        violations: Number(body.violations || 0),
-        grade: body.grade,
-        studentName: String(body.studentName || '').trim(),
-        studentClass: String(body.studentClass || '').trim(),
-        examId: String(body.examId || '').trim(),
-        topicTitle: String(body.topicTitle || body.topicName || body.sheetName || body.testTitle || '').trim(),
-        timestamp: body.timestamp
+        answers: normalizedBody.answers && typeof normalizedBody.answers === 'object' ? normalizedBody.answers : {},
+        durationSec: Number(normalizedBody.durationSec || 0),
+        violations: Number(normalizedBody.violations || 0),
+        grade: normalizedBody.grade,
+        studentName: String(normalizedBody.studentName || '').trim(),
+        studentClass: String(normalizedBody.studentClass || '').trim(),
+        examId: String(normalizedBody.examId || '').trim(),
+        topicTitle: normalizedBody.topicTitle,
+        timestamp: normalizedBody.timestamp
       }
     : {
         action: 'legacy_submit',
-        timestamp: body.timestamp,
-        grade: body.grade,
-        studentClass: body.studentClass,
-        studentName: body.studentName,
-        topicTitle: body.topicTitle || body.topicName || body.sheetName || body.testTitle,
-        score: body.score,
-        totalQuestions: body.totalQuestions ?? body.totalQ,
-        durationSec: Number(body.durationSec ?? body.duration ?? body.timeSpent ?? 0),
-        wrongQuestions: body.wrongQuestions || body.wrongList || []
+        timestamp: normalizedBody.timestamp,
+        grade: normalizedBody.grade,
+        studentClass: normalizedBody.studentClass,
+        studentName: normalizedBody.studentName,
+        topicTitle: normalizedBody.topicTitle,
+        score: normalizedBody.score,
+        totalQuestions: normalizedBody.totalQuestions ?? normalizedBody.totalQ,
+        durationSec: Number(normalizedBody.durationSec ?? normalizedBody.duration ?? normalizedBody.timeSpent ?? 0),
+        wrongQuestions: normalizedBody.wrongQuestions || normalizedBody.wrongList || []
       };
 
-  const result = await callGas(payload, body.grade);
+  const result = await callGas(payload, normalizedBody.grade);
 
   // Fallback chấm bằng private_answers/dap_an_server.json nếu GAS lỗi/chưa có attempt trên server
   if (isSecureAttempt && (!result?.body?.ok || result.status >= 500)) {
     try {
-      const localResult = gradeWithLocalKey(body.answers || {});
+      const localResult = gradeWithLocalKey(normalizedBody.answers || {});
       if (localResult) {
-        const sheetSync = await syncLocalResultToSheet(body, localResult);
+        const sheetSync = await syncLocalResultToSheet(normalizedBody, localResult);
         return res.status(200).json({ ...localResult, sheetSync });
       }
     } catch (_) {}
