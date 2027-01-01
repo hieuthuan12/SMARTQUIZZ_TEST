@@ -4,63 +4,135 @@ import path from 'path';
 import { callGas, setCors } from './_gas.js';
 
 function normalizeAnswer(val) {
-  return String(val ?? '').trim().toLowerCase().replace(/\s+/g, '');
+  return String(val ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/,/g, '.')
+    .replace(/\s+/g, '');
 }
 
-function readLocalAnswerKey() {
-  const answerPath = path.join(process.cwd(), 'private_answers', 'dap_an_server.json');
-  if (!fs.existsSync(answerPath)) return null;
-  const raw = fs.readFileSync(answerPath, 'utf8');
-  const parsed = JSON.parse(raw);
-  const items = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.answers) ? parsed.answers : []);
-  return items;
+function slugExamId(val) {
+  return String(val ?? '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '');
 }
 
-function gradeWithLocalKey(answers = {}) {
-  const keyItems = readLocalAnswerKey();
+function readLocalAnswerKey(body = {}) {
+  const dir = path.join(process.cwd(), 'private_answers');
+  const requestedId = slugExamId(body.examId);
+  const fallbackNames = [
+    requestedId ? `dap_an_server_${requestedId}.json` : '',
+    body.topicTitle ? `dap_an_server_${slugExamId(body.topicTitle)}.json` : '',
+    body.sheetName ? `dap_an_server_${slugExamId(body.sheetName)}.json` : '',
+    'dap_an_server.json'
+  ].filter(Boolean);
+
+  for (const name of fallbackNames) {
+    const fullPath = path.join(dir, name);
+    if (!fs.existsSync(fullPath)) continue;
+    const parsed = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+    if (requestedId && parsed && !Array.isArray(parsed) && parsed.examId) {
+      if (slugExamId(parsed.examId) !== requestedId) continue;
+    }
+    const items = Array.isArray(parsed)
+      ? parsed
+      : (Array.isArray(parsed?.answers) ? parsed.answers : (Array.isArray(parsed?.questions) ? parsed.questions : []));
+    if (items.length) return { items, file: name, examId: parsed?.examId || requestedId || '' };
+  }
+  return { items: null, file: null, examId: requestedId };
+}
+
+function isExamMode(body = {}) {
+  const mode = String(body?.mode || '').trim().toLowerCase();
+  if (mode === 'exam') return true;
+  if (mode === 'practice') return false;
+  const title = String(body?.topicTitle || body?.topicName || body?.sheetName || body?.testTitle || '').trim();
+  return /^kttx\b/i.test(title);
+}
+
+function gradeWithLocalKey(answers = {}, examMode = true, body = {}) {
+  const keyData = readLocalAnswerKey(body);
+  const keyItems = keyData?.items;
   if (!keyItems || !keyItems.length) return null;
 
   let totalWeight = 0;
   let earnedWeight = 0;
+  let correctCount = 0;
   const wrongQuestions = [];
   const details = {};
 
   keyItems.forEach((item, idx) => {
     const qId = String(item.id ?? idx + 1);
     const studentAns = answers[qId] ?? answers[idx] ?? null;
+    const rawPts = Number(item.points);
+    const qPoints = examMode && Number.isFinite(rawPts) && rawPts > 0 ? rawPts : 1;
 
     if (Array.isArray(item.statements) && item.statements.length) {
-      const stMap = studentAns && typeof studentAns === 'object' ? studentAns : {};
+      const isObj = studentAns && typeof studentAns === 'object' && !Array.isArray(studentAns);
+      const isArr = Array.isArray(studentAns);
       let correctSub = 0;
-      item.statements.forEach((st) => {
-        totalWeight += 1;
-        const expected = Boolean(st.correct);
-        const given = Boolean(stMap[st.id]);
-        if (expected === given) {
-          earnedWeight += 1;
+      let qEarned = 0;
+      const stPtsMap = item.statementPoints && typeof item.statementPoints === 'object' ? item.statementPoints : null;
+      const defaultSubPt = qPoints / item.statements.length;
+
+      item.statements.forEach((st, sIdx) => {
+        const subId = st.id ?? ['a', 'b', 'c', 'd'][sIdx] ?? String(sIdx);
+        const rawSubPt = stPtsMap ? Number(stPtsMap[subId] ?? stPtsMap[sIdx]) : NaN;
+        const subPt = examMode && Number.isFinite(rawSubPt) && rawSubPt > 0 ? rawSubPt : defaultSubPt;
+
+        totalWeight += subPt;
+
+        const expected = Boolean(st.correct ?? st.answer);
+        const givenRaw = isObj ? studentAns[subId] : (isArr ? studentAns[sIdx] : undefined);
+        const hasGiven = givenRaw !== undefined && givenRaw !== null && givenRaw !== '';
+        const given = Boolean(givenRaw);
+
+        if (hasGiven && expected === given) {
+          earnedWeight += subPt;
+          qEarned += subPt;
           correctSub += 1;
         }
       });
+
       const isFull = correctSub === item.statements.length;
+      if (isFull) correctCount += 1;
+      else wrongQuestions.push(qId);
+
       details[qId] = {
         correct: isFull,
         partial: `${correctSub}/${item.statements.length}`,
-        explanation: item.explanation || ''
+        earnedPoints: Number(qEarned.toFixed(2)),
+        maxPoints: Number(qPoints.toFixed(2)),
+        explanation: examMode ? '' : (item.explanation || '')
       };
-      if (!isFull) wrongQuestions.push(qId);
       return;
     }
 
-    totalWeight += 1;
-    const isCorrect = normalizeAnswer(studentAns) !== '' &&
-      normalizeAnswer(studentAns) === normalizeAnswer(item.correctAnswer);
+    totalWeight += qPoints;
+    const normStudent = normalizeAnswer(studentAns);
+    const accepted = Array.isArray(item.acceptedAnswers) && item.acceptedAnswers.length
+      ? item.acceptedAnswers
+      : [item.correctAnswer];
 
-    if (isCorrect) earnedWeight += 1;
-    else wrongQuestions.push(qId);
+    const isCorrect = normStudent !== '' &&
+      accepted.some((ans) => normalizeAnswer(ans) === normStudent);
+
+    if (isCorrect) {
+      earnedWeight += qPoints;
+      correctCount += 1;
+    } else {
+      wrongQuestions.push(qId);
+    }
 
     details[qId] = {
       correct: isCorrect,
-      explanation: item.explanation || ''
+      earnedPoints: isCorrect ? Number(qPoints.toFixed(2)) : 0,
+      maxPoints: Number(qPoints.toFixed(2)),
+      explanation: examMode ? '' : (item.explanation || '')
     };
   });
 
@@ -70,7 +142,13 @@ function gradeWithLocalKey(answers = {}) {
   return {
     ok: true,
     source: 'local_private_answers',
+    keyFile: keyData.file,
+    examId: keyData.examId || body.examId || '',
+    mode: examMode ? 'exam' : 'practice',
     score,
+    earnedPoints: Number(earnedWeight.toFixed(2)),
+    maxPoints: Number(totalWeight.toFixed(2)),
+    correctCount,
     totalQuestions,
     wrongQuestions,
     details
@@ -151,18 +229,18 @@ export default async function handler(req, res) {
       ).trim() || 'test-de kttx toán 8'
   };
 
+  const examMode = isExamMode(normalizedBody);
   const attemptId = String(normalizedBody.attemptId || normalizedBody.attemptToken || '').trim();
   const isSecureAttempt = Boolean(attemptId);
 
-  // Chấm trực tiếp từ private_answers/dap_an_server.json nếu yêu cầu source: 'local'
   if (isSecureAttempt && normalizedBody.source === 'local') {
     try {
-      const localResult = gradeWithLocalKey(normalizedBody.answers || {});
+      const localResult = gradeWithLocalKey(normalizedBody.answers || {}, examMode, normalizedBody);
       if (localResult) {
         const sheetSync = await syncLocalResultToSheet(normalizedBody, localResult);
         return res.status(200).json({ ...localResult, sheetSync });
       }
-      return res.status(404).json({ ok: false, error: 'Không tìm thấy private_answers/dap_an_server.json' });
+      return res.status(404).json({ ok: false, error: 'Không tìm thấy file đáp án phù hợp trong private_answers/' });
     } catch (err) {
       return res.status(500).json({ ok: false, error: 'Lỗi đọc đáp án server: ' + err.message });
     }
@@ -197,10 +275,9 @@ export default async function handler(req, res) {
 
   const result = await callGas(payload, normalizedBody.grade);
 
-  // Fallback chấm bằng private_answers/dap_an_server.json nếu GAS lỗi/chưa có attempt trên server
   if (isSecureAttempt && (!result?.body?.ok || result.status >= 500)) {
     try {
-      const localResult = gradeWithLocalKey(normalizedBody.answers || {});
+      const localResult = gradeWithLocalKey(normalizedBody.answers || {}, examMode, normalizedBody);
       if (localResult) {
         const sheetSync = await syncLocalResultToSheet(normalizedBody, localResult);
         return res.status(200).json({ ...localResult, sheetSync });
