@@ -22783,7 +22783,7 @@ div[class^="tiktok"].--savior-overlay-z-index-reset {
         const remSec = sec % 60;
         const durationFormatted = mins > 0 ? `${mins} phút ${remSec} giây` : `${sec} giây`;
         document.getElementById('duration-result-display').innerText = `⏱️ Thời gian hoàn thành: ${durationFormatted}`;
-        document.getElementById('feedback-msg').innerText = `Đúng ${Number(totalScore.toFixed(2))}/${totalQ} câu.`;
+        document.getElementById('feedback-msg').innerText = (window.currentShowSolutionEnabled === false) ? 'Đã ghi nhận bài kiểm tra (KTTX).' : `Điểm thành phần: ${Number(totalScore.toFixed(2))}/${totalQ}`;
         const wb = document.getElementById('wrong-summary-box');
         if (window.currentShowSolutionEnabled === false) {
             wb.classList.remove('hidden');
